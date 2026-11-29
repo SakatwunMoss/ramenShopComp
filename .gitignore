@@ -49,3 +49,4 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+d1-backup-2026-11-29.sql
