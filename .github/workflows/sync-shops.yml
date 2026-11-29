@@ -6,16 +6,15 @@ on:
     - cron: "0 18 * * 0"
   workflow_dispatch:
     inputs:
-      area:
-        description: "大エリアコード（空なら全国）例: Z011"
-        required: false
-        default: ""
-        type: string
       dry_run:
-        description: "true の場合は API 取得のみ（D1 へ書き込まない）"
+        description: "true の場合は API 取得〜JSON 生成まで（R2 へは書き込まない）"
         required: false
         default: false
         type: boolean
+
+concurrency:
+  group: sync-shops
+  cancel-in-progress: false
 
 jobs:
   sync:
@@ -33,58 +32,75 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # npm run fetch-shops が --env-file=.env.local を要求するため空ファイルを用意。
+      # npm scripts が --env-file=.env.local を要求するため空ファイルを用意。
       # 実値は下の env 経由で渡す。
       - name: Prepare env file
         run: touch .env.local
 
-      - name: Fetch and upsert shops
+      - name: Download previous shops.json from R2
+        id: previous
         env:
-          HOTPEPPER_API_KEY: ${{ secrets.HOTPEPPER_API_KEY }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_D1_DATABASE_ID: ${{ secrets.CLOUDFLARE_D1_DATABASE_ID }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-
-          ARGS=()
-
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            AREA="${{ github.event.inputs.area }}"
-            DRY_RUN="${{ github.event.inputs.dry_run }}"
-
-            if [ -n "$AREA" ]; then
-              ARGS+=(--area="$AREA")
-            fi
-
-            if [ "$DRY_RUN" = "true" ]; then
-              ARGS+=(--dry-run)
-            fi
+          mkdir -p output
+          if ! npx wrangler r2 object get ramen-compare-assets/shops.json \
+            --file=output/previous-shops.json \
+            --remote; then
+            echo "::error::Previous shops.json could not be downloaded from R2. Refusing to rebuild (ID rewrite risk). Fix R2 or run locally with --allow-no-previous once."
+            exit 1
+          fi
+          if ! python3 -c 'import json,sys; json.load(open("output/previous-shops.json")); print("previous JSON ok")'; then
+            echo "::error::Previous shops.json is not valid JSON"
+            exit 1
           fi
 
-          echo "Running: npm run fetch-shops -- ${ARGS[*]:-}"
-          npm run fetch-shops -- "${ARGS[@]}"
-
-      - name: Export shops JSON
-        if: github.event_name != 'workflow_dispatch' || github.event.inputs.dry_run != 'true'
+      - name: Build shops.json
+        id: build
         env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_D1_DATABASE_ID: ${{ secrets.CLOUDFLARE_D1_DATABASE_ID }}
-        run: npm run export-shops-json
+          HOTPEPPER_API_KEY: ${{ secrets.HOTPEPPER_API_KEY }}
+        run: |
+          set -euo pipefail
+          ARGS=(--previous=output/previous-shops.json --output=output/shops.json)
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
+            ARGS+=(--dry-run)
+          fi
+          echo "Running: npm run build-shops-json -- ${ARGS[*]}"
+          npm run build-shops-json -- "${ARGS[@]}"
 
-      # R2 バケット未作成の場合:
-      #   npx wrangler r2 bucket create ramen-compare-assets
-      - name: Upload shops.json to R2
+      - name: Upload pending shops.json to R2
         if: github.event_name != 'workflow_dispatch' || github.event.inputs.dry_run != 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
+          set -euo pipefail
+          npx wrangler r2 object put ramen-compare-assets/shops/pending.json \
+            --file=output/shops.json \
+            --content-type=application/json \
+            --remote
+
+      - name: Promote shops.json and write history
+        if: github.event_name != 'workflow_dispatch' || github.event.inputs.dry_run != 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          HISTORY_KEY="shops/history/$(date -u +%Y-%m-%d).json"
+
           npx wrangler r2 object put ramen-compare-assets/shops.json \
             --file=output/shops.json \
             --content-type=application/json \
             --remote
+
+          npx wrangler r2 object put "ramen-compare-assets/${HISTORY_KEY}" \
+            --file=output/shops.json \
+            --content-type=application/json \
+            --remote
+
+          echo "Promoted shops.json and wrote ${HISTORY_KEY}"
 
       # --- アフィリエイト商品（店舗更新の後。失敗してもジョブ全体は成功） ---
       - name: Fetch affiliate products

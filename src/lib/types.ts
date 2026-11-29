@@ -19,10 +19,15 @@ export type Shop = {
   open_hours: string | null;
   close_days: string | null;
   access: string | null;
-  /** 好み診断用。export 時にキーワード推定で付与（D1 には保存しない） */
+  /** 好み診断用。バッチのキーワード推定で付与 */
   tags?: string[];
   created_at: string;
   updated_at: string;
+  /**
+   * 最後に HotPepper API で確認できた日時（ISO）。
+   * 移行直後の旧 JSON では無いことがある（その場合は updated_at を代用）。
+   */
+  last_seen_at?: string | null;
 };
 
 /** 将来の手動タグ付けを見据えたラーメン系統フィルタ */

@@ -18,6 +18,6 @@ export type ShopsSnapshot = {
     large: Record<string, AreaCountEntry>;
     middle: Record<string, Record<string, AreaCountEntry>>;
   };
-  /** D1 area_labels テーブルからエクスポート（code → ラベル） */
+  /** エリアコード → 表示名（バッチが HotPepper から構築） */
   area_labels?: Record<string, AreaLabel>;
 };

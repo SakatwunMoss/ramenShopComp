@@ -15,15 +15,16 @@
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
-    "fetch-shops": "tsx --env-file=.env.local scripts/fetch-shops.ts",
-    "export-shops-json": "tsx --env-file=.env.local scripts/export-shops-json.ts",
+    "build-shops-json": "tsx --env-file=.env.local scripts/build-shops-json.ts",
+    "compare-shops-json": "tsx --env-file=.env.local scripts/compare-shops-json.ts",
     "verify-area-hierarchy": "tsx scripts/verify-area-hierarchy.ts",
     "analyze-tag-coverage": "tsx --env-file=.env.local scripts/analyze-tag-coverage.ts",
     "fetch-ramen-style-images": "tsx scripts/fetch-ramen-style-images.ts",
     "fetch-affiliate-products": "tsx --env-file=.env.local scripts/fetch-affiliate-products.ts",
     "test:affiliate-style": "tsx --test src/lib/affiliate/product-relevance.test.ts",
     "test:affiliate-select": "tsx --test src/lib/affiliate/select.test.ts",
-    "test:affiliate": "tsx --test src/lib/affiliate/product-relevance.test.ts src/lib/affiliate/select.test.ts"
+    "test:affiliate": "tsx --test src/lib/affiliate/product-relevance.test.ts src/lib/affiliate/select.test.ts",
+    "test:shops-batch": "tsx --test src/lib/shop-id.test.ts src/lib/merge-shops-snapshot.test.ts"
   },
   "dependencies": {
     "@fontsource/shippori-mincho": "^5.3.0",

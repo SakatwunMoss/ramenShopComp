@@ -217,19 +217,13 @@ export default async function HomePage({
           {!hasShopsData && (
             <p className="mt-8 border border-line bg-steam/80 px-4 py-6 text-sm leading-relaxed text-ink-muted">
               店舗データ（R2 の shops.json）を読み込めません。
-              週次バッチで{" "}
-              <code className="text-lacquer">npm run export-shops-json</code>{" "}
-              を実行し、R2 バケット{" "}
-              <code className="text-lacquer">ramen-compare-assets</code>{" "}
-              にアップロードしてください。ローカル開発では{" "}
+              ローカル開発では{" "}
               <code className="text-lacquer">
-                npm run fetch-shops -- --area=Z011 --local
+                npm run build-shops-json -- --previous=output/previous-shops.json
               </code>{" "}
-              のあと{" "}
-              <code className="text-lacquer">
-                npm run export-shops-json -- --local
-              </code>{" "}
-              と{" "}
+              （初回のみ{" "}
+              <code className="text-lacquer">--allow-no-previous</code>
+              ）のあと{" "}
               <code className="text-lacquer">
                 npx wrangler r2 object put ramen-compare-assets/shops.json --file=output/shops.json --local
               </code>{" "}

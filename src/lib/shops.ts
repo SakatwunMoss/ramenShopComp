@@ -98,17 +98,19 @@ export async function getShopById(id: string): Promise<Shop | null> {
   );
 }
 
-/** URL の id 順を保って複数店舗を取得する */
+/** URL の id 順を保って複数店舗を取得する（見つからない id はスキップ） */
 export async function getShopsByIds(ids: string[]): Promise<Shop[]> {
   if (ids.length === 0) return [];
 
   const snapshot = await loadShopsSnapshot();
   if (!snapshot) return [];
 
-  const byId = new Map(snapshot.shops.map((shop) => [shop.id, shop]));
+  const byId = new Map(
+    snapshot.shops.map((shop) => [shop.id.toLowerCase(), shop]),
+  );
   const ordered: Shop[] = [];
   for (const id of ids) {
-    const shop = byId.get(id);
+    const shop = byId.get(id.trim().toLowerCase());
     if (shop) ordered.push(shop);
   }
   return ordered;
@@ -221,7 +223,7 @@ export function resolveLargeAreaName(code: string): string {
   return AREA_LABELS[code] ?? code;
 }
 
-/** エリアLP用の導入文（DB集計のみ・捏造なし） */
+/** エリアLP用の導入文（スナップショット集計のみ・捏造なし） */
 export function buildAreaIntro(input: {
   areaName: string;
   shopCount: number;

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, permanentRedirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { AffiliateProducts } from "@/components/AffiliateProducts";
 import { CompareTable } from "@/components/CompareTable";
 import {
@@ -54,7 +54,7 @@ export default async function ComparePage({ searchParams }: PageProps) {
 
   if (ids.length === 0 || ids.length > MAX_COMPARE) {
     // /compare 単体や不正 ids は 404 ではなく一覧へ（GSC の Not found 抑制）
-    permanentRedirect("/");
+    redirect("/");
   }
 
   const hasShopsData = await isShopsDataAvailable();
@@ -71,10 +71,16 @@ export default async function ComparePage({ searchParams }: PageProps) {
     );
   }
 
+  // 削除済み・不明な id は飛ばす（クエリに混ざっていても 404 にしない）
   const shops = await getShopsByIds(ids);
+  if (shops.length === 0) {
+    redirect("/");
+  }
 
-  if (shops.length === 0 || shops.length !== ids.length) {
-    notFound();
+  const missingCount = ids.length - shops.length;
+  const canonicalIds = shops.map((shop) => shop.id);
+  if (missingCount > 0 || canonicalIds.join(",") !== ids.join(",")) {
+    redirect(comparePagePath(canonicalIds));
   }
 
   return (
