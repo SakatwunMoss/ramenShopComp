@@ -1,7 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import sharp from "sharp";
-import toIco from "to-ico";
 
 const ROOT = process.cwd();
 
@@ -59,20 +58,17 @@ async function main() {
   await writeFile(join(appDir, "icon.png"), buffers.get(32));
   await writeFile(join(appDir, "apple-icon.png"), buffers.get(180));
 
-  const icoBuffer = await toIco([
-    buffers.get(16),
-    buffers.get(32),
-    buffers.get(48),
-  ]);
-  await writeFile(join(appDir, "favicon.ico"), icoBuffer);
+  // favicon.ico is kept as a committed static asset (src/app/favicon.ico,
+  // public/favicon.ico). Regenerate manually if the brand mark changes;
+  // layout.tsx already prefers the PNG icons above.
 
   console.log("Generated favicon files:");
   console.log("  public/favicon-16x16.png (16x16)");
   console.log("  public/favicon-32x32.png (32x32)");
   console.log("  public/favicon-48x48.png (48x48)");
   console.log("  public/apple-touch-icon.png (180x180)");
-  console.log("  src/app/favicon.ico (16+32+48 multi-size)");
   console.log("  src/app/icon.png, apple-icon.png");
+  console.log("  (favicon.ico unchanged — committed static asset)");
 }
 
 main().catch((error) => {
